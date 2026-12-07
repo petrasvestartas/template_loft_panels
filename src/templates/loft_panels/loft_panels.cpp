@@ -12,8 +12,9 @@ LoftPanels::LoftPanels(const LoftPanelsGuide& guide, const std::string& name)
     // contacts: per facing wall pair its seam, the top edge both walls share, and the contact of the walls where they touch
     const std::vector<Seam> seams = add_contacts();
 
-    // connectors: the pins of every seam, laid out once along its top edge and bored into both of its panels
-    add_connectors(seams);
+    // connectors: the pins of every seam, laid out once along its top edge on the uncut panels, then bored into both of them
+    const std::vector<std::shared_ptr<JointBeamElement>> connectors = compute_connectors(seams);
+    add_connectors(connectors, seams);
 }
 
 void LoftPanels::add_panels() {
@@ -42,15 +43,28 @@ std::vector<Seam> LoftPanels::add_contacts() {
     return seams;
 }
 
-void LoftPanels::add_connectors(const std::vector<Seam>& seams) {
+std::vector<std::shared_ptr<JointBeamElement>> LoftPanels::compute_connectors(const std::vector<Seam>& seams) const {
 
-    const std::shared_ptr<TreeNode> group = add_group("connectors");
+    std::vector<std::shared_ptr<JointBeamElement>> connectors;
     for (size_t k = 0; k < seams.size(); k++) {
         const std::shared_ptr<JointBeamElement> pins =
             JointBeamElement::seam_pins(*seams[k].a, *seams[k].b, seams[k].edge, PIN_SPACING, PIN_RADIUS, PIN_LENGTH);
         if (!pins)
             throw std::runtime_error(fmt::format("no walls on seam {} between {} and {}", k, seams[k].a->name, seams[k].b->name));
-        pins->name = fmt::format("seam_pins_{}", k);
+        connectors.push_back(pins);
+    }
+
+    for (size_t k = 0; k < connectors.size(); k++)
+        connectors[k]->name = fmt::format("seam_pins_{}", k);
+
+    return connectors;
+}
+
+void LoftPanels::add_connectors(const std::vector<std::shared_ptr<JointBeamElement>>& connectors, const std::vector<Seam>& seams) {
+
+    const std::shared_ptr<TreeNode> group = add_group("connectors");
+    for (size_t k = 0; k < connectors.size(); k++) {
+        const std::shared_ptr<JointBeamElement>& pins = connectors[k];
         add(pins, group);
         add_interaction(pins, seams[k].a, pins->interaction(0));
         add_interaction(pins, seams[k].b, pins->interaction(1));

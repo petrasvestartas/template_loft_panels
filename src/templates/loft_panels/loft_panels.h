@@ -41,8 +41,12 @@ private:
     /// Per facing wall pair of the guide: the two panels and their top edge; a contact on it where the walls touch, seam_<k>.
     std::vector<Seam> add_contacts();
 
-    /// Adds the pins of every seam, seam_pins_<k>, in the group connectors, on both of its panels.
-    void add_connectors(const std::vector<Seam>& seams);
+    /// The pins of every seam, seam_pins_<k>, each laid out on the uncut panels before any is added, so no seam's pins depend
+    /// on the holes another seam bored.
+    std::vector<std::shared_ptr<JointBeamElement>> compute_connectors(const std::vector<Seam>& seams) const;
+
+    /// Adds the pins of every seam in the group connectors, then into both of its panels.
+    void add_connectors(const std::vector<std::shared_ptr<JointBeamElement>>& connectors, const std::vector<Seam>& seams);
 };
 
 } // namespace wood_loft_panels

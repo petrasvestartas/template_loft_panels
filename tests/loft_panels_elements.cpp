@@ -84,8 +84,8 @@ static wood_loft_panels::LoftPanelsGuide icosahedron() {
     return wood_loft_panels::LoftPanelsGuide::offset(Mesh::from_vertices_and_faces(corners, faces), 80.0);
 }
 
-/// Every seam of a shell: one pin every 100 of its top edge, each through both panels; exact, 30 in each, where the two walls
-/// are one plane. Returns how many seams end apart on the offset surface.
+/// Every seam of a shell: one pin every 100 of its top edge, laid out on the uncut panels (never moved by another seam's holes),
+/// each through both panels; exact, 30 in each, where the two walls are one plane. Returns how many seams end apart on the offset surface.
 static size_t check_seams(const wood_loft_panels::LoftPanelsGuide& guide, const wood_loft_panels::LoftPanels& shell, bool exact) {
 
     size_t split = 0;
@@ -102,6 +102,18 @@ static size_t check_seams(const wood_loft_panels::LoftPanelsGuide& guide, const 
         const double edge = seam.edge.length();
         const size_t expected = std::max<size_t>(2, static_cast<size_t>(std::llround(edge / 100.0))) - 1;
         check(pins->drill_lines.size() == expected, fmt::format("{}: seam_pins_{} has {} pins on its {:.1f} top edge, {} expected", shell.name, k, pins->drill_lines.size(), edge, expected));
+        const NodeBlockElement uncut_a(panel.mesh, "uncut_a");
+        const NodeBlockElement uncut_b(guide.loft.panels[pair.pj].mesh, "uncut_b");
+        const std::shared_ptr<JointBeamElement> uncut = JointBeamElement::seam_pins(
+            uncut_a, uncut_b, seam.edge, wood_loft_panels::LoftPanels::PIN_SPACING, wood_loft_panels::LoftPanels::PIN_RADIUS,
+            wood_loft_panels::LoftPanels::PIN_LENGTH
+        );
+        double drift = 0.0;
+        for (size_t i = 0; uncut && i < std::min(uncut->drill_lines.size(), pins->drill_lines.size()); i++)
+            drift = std::max({drift, uncut->drill_lines[i].start().distance(pins->drill_lines[i].start()),
+                              uncut->drill_lines[i].end().distance(pins->drill_lines[i].end())});
+        check(uncut && uncut->drill_lines.size() == pins->drill_lines.size() && drift < 1e-9,
+              fmt::format("{}: seam_pins_{} laid out on the uncut panels, {:.3f} mm from them", shell.name, k, drift));
         const std::shared_ptr<Element> a = shell.get_element<Element>(pins->targets[0]);
         const std::shared_ptr<Element> b = shell.get_element<Element>(pins->targets[1]);
         for (const Line& pin : pins->drill_lines) {
