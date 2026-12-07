@@ -130,7 +130,7 @@ static size_t check_seams(const wood_loft_panels::LoftPanelsGuide& guide, const 
     return split;
 }
 
-/// The irregular icosahedron, every pin exactly centred on its seam's shared wall, and the twelve PolygonEngineering datasets,
+/// The irregular icosahedron, every pin exactly centred on its seam's shared wall, and the thirteen PolygonEngineering datasets,
 /// every pin through both of its panels.
 int main() {
 
@@ -145,7 +145,7 @@ int main() {
              "test_00_single_panel", "test_01_icosahedron", "test_02_chamfered_cube", "test_03_random",
              "test_04_split_large_planar", "test_05_hex_freeform_a_inward_offset", "test_06_hex_freeform_a_outward_offset",
              "test_07_hex_freeform_b_inward_offset", "test_08_hex_freeform_b_outward_offset", "test_09_planar_soap_inward_offset",
-             "test_10_planar_soap_outward_offset", "test_11_planar_bowties"}) {
+             "test_10_planar_soap_outward_offset", "test_11_planar_bowties", "test_12_chamfered_tops"}) {
         const wood_loft_panels::LoftPanelsGuide data = wood_loft_panels::LoftPanelsGuide::from_dataset(dataset);
         const wood_loft_panels::LoftPanels panels(data, dataset);
         check(data.loft.panels.size() == data.top.size(), fmt::format("{}: a panel for each of the {} faces, {} made", dataset, data.top.size(), data.loft.panels.size()));
@@ -156,6 +156,9 @@ int main() {
         }
         const auto [thinnest, thickest] = std::minmax_element(thicknesses.begin(), thicknesses.end());
         check(*thickest < 1.05 * *thinnest, fmt::format("{}: every panel as thick as the others, {:.1f} to {:.1f} mm (volume over the mean of its two faces)", dataset, *thinnest, *thickest));
+        // a top polygon chamfered at its corners where its offset is not still finds that offset in the file
+        if (dataset == std::string("test_12_chamfered_tops"))
+            check(data.completed.empty(), fmt::format("{}: every panel lofted onto its own bottom polygon, {} made from neighbours", dataset, data.completed.size()));
         const size_t apart = check_seams(data, panels, false);
         std::cout << fmt::format("loft_panels_elements: {}, {} closed panels {:.1f} to {:.1f} mm thick ({} offset faces made from their neighbours), {} seams ({} on a top edge split at a corner, paired within {} mm of its line), every pin through both panels, {} seams ending apart on the offset", dataset, data.loft.panels.size(), *thinnest, *thickest, data.completed.size(), data.seams.size(), data.seams.size() - data.loft.adjacency.size(), wood_loft_panels::LoftPanelsGuide::SEAM_TOLERANCE, apart) << std::endl;
     }

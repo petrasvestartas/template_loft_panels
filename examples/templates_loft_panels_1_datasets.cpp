@@ -11,7 +11,7 @@ int main() {
         "test_00_single_panel", "test_01_icosahedron", "test_02_chamfered_cube", "test_03_random",
         "test_04_split_large_planar", "test_05_hex_freeform_a_inward_offset", "test_06_hex_freeform_a_outward_offset",
         "test_07_hex_freeform_b_inward_offset", "test_08_hex_freeform_b_outward_offset", "test_09_planar_soap_inward_offset",
-        "test_10_planar_soap_outward_offset", "test_11_planar_bowties",
+        "test_10_planar_soap_outward_offset", "test_11_planar_bowties", "test_12_chamfered_tops",
     };
 
     WoodSession scene("templates_loft_panels_1_datasets");

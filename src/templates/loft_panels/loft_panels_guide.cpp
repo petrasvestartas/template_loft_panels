@@ -62,9 +62,11 @@ LoftPanelsGuide::LoftPanelsGuide(const std::vector<Polyline>& top, const std::ve
 
 std::vector<std::vector<Point>> LoftPanelsGuide::compute_matched() const {
 
-    // a bottom polygon can be a top polygon's offset when their planes are parallel, every top edge has a parallel bottom
-    // edge (a wall cuts two parallel planes in parallel lines) and every other bottom edge is a split corner, shorter than
-    // twice the depth (not a neighbour's offset joined to it); the nearest such pairs taken first
+    // a bottom polygon can be a top polygon's offset when their planes are parallel and every edge of each has a parallel
+    // edge in the other (a wall cuts two parallel planes in parallel lines) but for split corners, edges shorter than twice
+    // the depth: on the bottom where the offset splits a corner, on the top where the original surface is chamfered and
+    // the wall under the chamfer is a triangle down to one bottom corner (not a neighbour's offset joined to it); at least
+    // three top edges parallel; the nearest such pairs taken first
     const std::vector<std::vector<Point>> tops = open_points(top);
     const std::vector<std::vector<Point>> bottoms = open_points(bottom);
     std::vector<std::tuple<double, size_t, size_t>> candidates;
@@ -77,11 +79,13 @@ std::vector<std::vector<Point>> LoftPanelsGuide::compute_matched() const {
             const double depth = std::abs((Point::centroid(bottoms[b]) - Point::centroid(tops[i])).dot(normal));
             const std::vector<Vector> bottom_edges = edge_directions(bottoms[b]);
             size_t parallel = 0;
-            for (const Vector& edge : top_edges) {
+            bool top_split_corners = true;
+            for (size_t k = 0; k < top_edges.size(); k++) {
                 bool found = false;
                 for (const Vector& other : bottom_edges)
-                    found = found || std::abs(edge.dot(other)) > PARALLEL_EDGES;
+                    found = found || std::abs(top_edges[k].dot(other)) > PARALLEL_EDGES;
                 parallel += found;
+                top_split_corners = top_split_corners && (found || tops[i][k].distance(tops[i][(k + 1) % tops[i].size()]) < 2.0 * depth);
             }
             bool split_corners = true;
             for (size_t k = 0; k < bottom_edges.size(); k++) {
@@ -90,7 +94,7 @@ std::vector<std::vector<Point>> LoftPanelsGuide::compute_matched() const {
                     found = found || std::abs(edge.dot(bottom_edges[k])) > PARALLEL_EDGES;
                 split_corners = split_corners && (found || bottoms[b][k].distance(bottoms[b][(k + 1) % bottoms[b].size()]) < 2.0 * depth);
             }
-            if (parallel == top_edges.size() && split_corners)
+            if (parallel >= 3 && top_split_corners && split_corners)
                 candidates.push_back({Point::centroid(tops[i]).distance(Point::centroid(bottoms[b])), i, b});
         }
     }
